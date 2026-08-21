@@ -1,0 +1,57 @@
+name: Generate Higgsfield Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "생성 모드"
+        type: choice
+        options: [shorts, image, video]
+        default: shorts
+      prompt:
+        description: "프롬프트 (장면 설명)"
+        required: true
+        type: string
+      motion_prompt:
+        description: "모션 프롬프트 (shorts 모드, 생략 가능)"
+        required: false
+        type: string
+      image_url:
+        description: "이미지 URL (video 모드에서만 필수)"
+        required: false
+        type: string
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_API_KEY_ID: ${{ secrets.HF_API_KEY_ID }}
+      HF_API_KEY_SECRET: ${{ secrets.HF_API_KEY_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate
+        run: |
+          case "${{ inputs.mode }}" in
+            shorts)
+              python scripts/higgsfield_generate.py shorts \
+                --prompt "${{ inputs.prompt }}" \
+                ${{ inputs.motion_prompt && format('--motion-prompt "{0}"', inputs.motion_prompt) || '' }}
+              ;;
+            image)
+              python scripts/higgsfield_generate.py image --prompt "${{ inputs.prompt }}"
+              ;;
+            video)
+              python scripts/higgsfield_generate.py video \
+                --image-url "${{ inputs.image_url }}" \
+                --prompt "${{ inputs.prompt }}"
+              ;;
+          esac
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: higgsfield-output
+          path: output/
+          retention-days: 14
